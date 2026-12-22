@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+import copy
 import datetime
 import json
 import os
@@ -348,6 +349,7 @@ def test_report_backwards_compatibility():
             'id': '29279fc2e3100cfdf8ac30f48b293185192672d5a5ae9e0cfbc76cbfc919d807',
             u'severity': u'info'}
     report = [msg1]
+    original_msg = copy.deepcopy(msg1)
     # make sure normal mode works
     for report_format in ['.json', '.txt']:
         with tempfile.NamedTemporaryFile(suffix=report_format) as reportfile:
@@ -364,3 +366,7 @@ def test_report_backwards_compatibility():
                 assert 'key' not in msg
             else:
                 assert 'Key' not in data
+    # JSON schema conversion must not mutate the caller's messages (RHEL-126765)
+    assert msg1 == original_msg
+    assert 'key' in msg1
+    assert 'groups' in msg1
