@@ -1,3 +1,4 @@
+import copy
 import hashlib
 import io
 import json
@@ -175,17 +176,18 @@ def generate_report_file(messages_to_report, context, path, report_schema='1.1.0
                 f.write(u'-' * 40 + '\n')
     elif path.endswith(".json"):
         with io.open(path, 'w', encoding='utf-8') as f:
+            # Deep-copy so schema conversions do not mutate the caller's messages
+            # (e.g. subsequent .txt report generation). list() is only a shallow
+            # copy and is not enough when we pop/rewrite nested fields.
+            # RHEL-126765
+            messages_to_report = copy.deepcopy(messages_to_report)
             # Here all possible conversions will take place
             if report_schema_tuple < (1, 1, 0):
                 # report-schema 1.0.0 doesn't have a stable report key
-                # copy list of messages here not to mess the initial structure for possible further invocations
-                messages_to_report = list(messages_to_report)
                 for m in messages_to_report:
-                    # FIXME(mmatuska): This modifies the messages as list() does shallow copy, more occurrences below
                     m.pop('key')
             if report_schema_tuple < (1, 2, 0):
                 # groups were introduced in 1.2.0, before that there was a tags/flags split
-                messages_to_report = list(messages_to_report)
                 for msg in messages_to_report:
                     groups = msg.pop('groups', [])
                     msg['flags'] = [g for g in groups if g in _DEPRECATION_FLAGS]
@@ -199,7 +201,6 @@ def generate_report_file(messages_to_report, context, path, report_schema='1.1.0
                 # flags are not present in the JSON output as we need to re-introduce
                 # flags internally to ensure that any inhibitor checks will not
                 # be negatively affected until we drop flags and tags completely.
-                messages_to_report = list(messages_to_report)
                 for msg in messages_to_report:
                     # NOTE(ivasilev) As flags field is created only if there is an inhibitor
                     # a default value to pop has to be specified not to end up with a KeyError
